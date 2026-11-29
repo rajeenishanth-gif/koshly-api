@@ -63,4 +63,13 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Modifying
     @Query(value = "DELETE FROM account WHERE removed_at < :cutoff", nativeQuery = true)
     int deleteRemovedBefore(@Param("cutoff") Instant cutoff);
+
+    /**
+     * Moves every item of this user (removed ones too) from one label to another, before the
+     * first is deleted: every item has exactly one label. clearAutomatically drops accounts
+     * already loaded in this request, so none still holds the old id.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Account a set a.labelId = :to where a.userId = :userId and a.labelId = :from")
+    int moveLabel(@Param("userId") String userId, @Param("from") UUID from, @Param("to") UUID to);
 }

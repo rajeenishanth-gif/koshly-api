@@ -128,11 +128,17 @@ public class AccessService {
         }
     }
 
-    /** 402 for features only paid plans have (bank linking), while on the free tier. */
+    /** 402 for bank linking, which only paid plans have, while on the free tier. */
     @Transactional(readOnly = true)
     public void requirePaidPlan(String uid) {
+        requirePaidPlan(uid, "Bank linking is part of the paid plans. Upgrade to connect your bank.");
+    }
+
+    /** 402 (code PAID_FEATURE) with this message for a paid-plan feature, while on the free tier. */
+    @Transactional(readOnly = true)
+    public void requirePaidPlan(String uid, String message) {
         if (onFreeTier(uid)) {
-            throw paidFeature("PAID_FEATURE", "Bank linking is part of the paid plans. Upgrade to connect your bank.");
+            throw paidFeature("PAID_FEATURE", message);
         }
     }
 

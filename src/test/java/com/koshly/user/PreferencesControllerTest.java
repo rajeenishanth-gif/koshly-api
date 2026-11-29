@@ -48,7 +48,7 @@ class PreferencesControllerTest {
     void startsWithTheDefaultOrder() throws Exception {
         mvc.perform(get(URL).with(user("new-user")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.dashboard.length()").value(6))
+                .andExpect(jsonPath("$.dashboard.length()").value(7))
                 .andExpect(jsonPath("$.dashboard[0].section").value("upcoming"))
                 .andExpect(jsonPath("$.dashboard[0].visible").value(true))
                 .andExpect(jsonPath("$.country").value("US"))
@@ -89,14 +89,14 @@ class PreferencesControllerTest {
                         ]}
                         """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.dashboard.length()").value(6));
+                .andExpect(jsonPath("$.dashboard.length()").value(7));
 
         mvc.perform(get(URL).with(user("alice")))
                 .andExpect(jsonPath("$.dashboard[0].section").value("cards"))
                 .andExpect(jsonPath("$.dashboard[1].section").value("promotions"))
                 .andExpect(jsonPath("$.dashboard[1].visible").value(false))
                 .andExpect(jsonPath("$.dashboard[2].section").value("upcoming"))
-                // the three not sent come after, in the default order, shown
+                // the four not sent come after, in the default order, shown
                 .andExpect(jsonPath("$.dashboard[3].section").value("subscriptions"))
                 .andExpect(jsonPath("$.dashboard[3].visible").value(true));
 

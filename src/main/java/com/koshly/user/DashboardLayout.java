@@ -18,7 +18,7 @@ public final class DashboardLayout {
 
     /** Every section the app knows, in the default order. */
     public static final List<String> SECTIONS =
-            List.of("upcoming", "subscriptions", "promotions", "cards", "accounts", "loans");
+            List.of("upcoming", "subscriptions", "promotions", "cards", "accounts", "loans", "goals");
 
     /** One section and whether it's shown. */
     public record Section(String section, boolean visible) {

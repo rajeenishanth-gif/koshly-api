@@ -52,16 +52,24 @@ public class DashboardService {
         BigDecimal cardDebt = BigDecimal.ZERO;
         BigDecimal loanDebt = BigDecimal.ZERO;
         BigDecimal totalLimit = BigDecimal.ZERO;
+        // The net balance counts only items with "Include in totals" on (say, not a child's
+        // account you only watch); every other total counts everything.
+        BigDecimal netCash = BigDecimal.ZERO;
+        BigDecimal netDebt = BigDecimal.ZERO;
         List<DashboardResponse.UpcomingPayment> upcoming = new ArrayList<>();
         List<DashboardResponse.PromoAlert> promos = new ArrayList<>();
 
         for (AccountResponse a : all) {
             switch (a.type()) {
-                case "depository" -> cash = cash.add(a.balance());
+                case "depository" -> {
+                    cash = cash.add(a.balance());
+                    if (a.trackSavings()) netCash = netCash.add(a.balance());
+                }
                 case "credit" -> {
                     var c = a.creditCard();
                     cardDebt = cardDebt.add(a.balance());
                     totalLimit = totalLimit.add(c.creditLimit());
+                    if (a.trackExpenses()) netDebt = netDebt.add(a.balance());
                     String detail = a.institution() + " ···· " + a.last4();
                     if (c.minimumDue().signum() > 0) {
                         upcoming.add(new DashboardResponse.UpcomingPayment(a.id(), "card", a.name(), detail,
@@ -80,6 +88,7 @@ public class DashboardService {
                 case "loan" -> {
                     var l = a.loan();
                     loanDebt = loanDebt.add(a.balance());
+                    if (a.trackExpenses()) netDebt = netDebt.add(a.balance());
                     upcoming.add(new DashboardResponse.UpcomingPayment(a.id(), "loan", a.name(), a.institution(),
                             l.monthlyPayment(), null, l.nextPaymentDate(), daysBetween(today, l.nextPaymentDate())));
                 }
@@ -104,7 +113,7 @@ public class DashboardService {
                 market.country(),
                 market.currency(),
                 today,
-                cash.subtract(totalDebt),
+                netCash.subtract(netDebt),
                 cash,
                 cardDebt,
                 loanDebt,

@@ -80,6 +80,18 @@ public class Account {
     @Column(name = "plaid_account_id", length = 100)
     private String plaidAccountId;
 
+    /** Who it belongs to (item_label.id), or null. Paid plans. */
+    @Column(name = "label_id")
+    private UUID labelId;
+
+    /** Include its spending in spending totals (cards and bank accounts). */
+    @Column(name = "track_expenses", nullable = false)
+    private boolean trackExpenses = true;
+
+    /** Count its balance toward savings goals (bank accounts). */
+    @Column(name = "track_savings", nullable = false)
+    private boolean trackSavings = true;
+
     @OneToOne(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
     private CreditCardDetail creditCard;
 
@@ -145,6 +157,16 @@ public class Account {
         this.institution = request.institution().trim();
         this.last4 = request.last4();
         this.balance = request.balance();
+        // Labels and tracking (absent from older apps: keep what's there).
+        if (request.labelId() != null) {
+            this.labelId = request.labelId();
+        }
+        if (request.trackExpenses() != null) {
+            this.trackExpenses = request.trackExpenses();
+        }
+        if (request.trackSavings() != null) {
+            this.trackSavings = request.trackSavings();
+        }
 
         if (CREDIT.equals(type)) {
             if (creditCard == null) {
@@ -205,6 +227,23 @@ public class Account {
 
     public String getPlaidAccountId() {
         return plaidAccountId;
+    }
+
+    public UUID getLabelId() {
+        return labelId;
+    }
+
+    /** Every item has one label; used when none was chosen (see DefaultLabel). */
+    void assignLabel(UUID labelId) {
+        this.labelId = labelId;
+    }
+
+    public boolean isTrackExpenses() {
+        return trackExpenses;
+    }
+
+    public boolean isTrackSavings() {
+        return trackSavings;
     }
 
     public CreditCardDetail getCreditCard() {

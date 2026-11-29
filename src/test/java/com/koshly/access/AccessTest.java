@@ -118,6 +118,19 @@ class AccessTest {
         addCard(withPhone("bob"))
                 .andExpect(status().isPaymentRequired())
                 .andExpect(jsonPath("$.code").value("FREE_LIMIT"));
+        // "Include in totals" works on the free plan too.
+        mvc.perform(post("/api/accounts").with(withPhone("bob")).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"depository","subtype":"checking","name":"Kid's","institution":"Bank",
+                                 "last4":"5555","balance":40,"trackExpenses":false,"trackSavings":false}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.trackSavings").value(false));
+        // Labels and savings goals are for paid plans.
+        mvc.perform(post("/api/labels").with(withPhone("bob")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Kids\",\"color\":\"#0F766E\"}"))
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value("PAID_FEATURE"));
         // Bank linking is for paid plans (503 while the provider isn't ready, which is checked first).
         mvc.perform(post("/api/bank-links").with(withPhone("bob")))
                 .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus())

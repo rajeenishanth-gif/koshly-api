@@ -16,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 import com.koshly.access.AccessService;
 import com.koshly.banklink.BankLinkService;
 import com.koshly.config.KoshlyProperties;
+import com.koshly.label.DefaultLabel;
+import com.koshly.label.ItemLabelRepository;
 import com.koshly.region.AccountCountry;
 import com.koshly.region.Market;
 import com.koshly.user.UserService;
@@ -36,11 +38,16 @@ public class AccountService {
     private final AccountCountry accountCountry;
     private final Duration keepRemovedFor;
     private final AccessService access;
+    private final ItemLabelRepository labels;
+    private final DefaultLabel defaultLabels;
     private final Clock clock = Clock.systemUTC();
 
     public AccountService(AccountRepository accounts, UserService users, BankLinkService bankLinks,
-            AccountCountry accountCountry, KoshlyProperties properties, AccessService access) {
+            AccountCountry accountCountry, KoshlyProperties properties, AccessService access,
+            ItemLabelRepository labels, DefaultLabel defaultLabels) {
+        this.defaultLabels = defaultLabels;
         this.access = access;
+        this.labels = labels;
         this.accounts = accounts;
         this.users = users;
         this.bankLinks = bankLinks;
@@ -66,7 +73,11 @@ public class AccountService {
     public AccountResponse create(Jwt jwt, AccountRequest request) {
         users.ensureUserExists(jwt);
         checkRoomFor(jwt, request.type());
+        // No label chosen: the default one ("Me"). Getting it is not a paid-plan change.
+        UUID defaultLabel = defaultLabels.idFor(jwt);
+        checkLabelAndTracking(jwt, request, defaultLabel, true, true);
         Account account = new Account(jwt.getSubject(), request.type());
+        account.assignLabel(defaultLabel);
         // The country always comes from the sign-in, never from the request.
         Market country = accountCountry.of(jwt);
         if (request.country() != null && !request.country().equals(country.country())) {
@@ -89,6 +100,7 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "An account can't move to another country. Add it in your Koshly account for that country.");
         }
+        checkLabelAndTracking(jwt, request, account.getLabelId(), account.isTrackExpenses(), account.isTrackSavings());
         account.apply(request, market(account.getCountry()));
         // No save() needed: JPA writes changes to a loaded entity when the transaction ends.
         accounts.flush();
@@ -152,6 +164,25 @@ public class AccountService {
     /** Today's date where the user lives, so "due today" matches their calendar. */
     private LocalDate today(Jwt jwt) {
         return users.today(jwt);
+    }
+
+    /**
+     * The label must be one of the person's own. Choosing labels is a paid-plan feature: on the
+     * free plan a request may keep the label an item has (say, after a plan ended) but not change
+     * it, so editing a balance never fails over a label. "Include in totals" (trackExpenses /
+     * trackSavings) is open to everyone, on every card and bank account.
+     */
+    private void checkLabelAndTracking(Jwt jwt, AccountRequest request, UUID currentLabel,
+            boolean currentExpenses, boolean currentSavings) {
+        // No label in the request (free plan, older apps): it keeps the one it has.
+        UUID label = request.labelId() != null ? request.labelId() : currentLabel;
+        if (label != null && !label.equals(currentLabel) && !labels.existsByIdAndUserId(label, jwt.getSubject())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose one of your labels.");
+        }
+        if (!java.util.Objects.equals(label, currentLabel)) {
+            access.requirePaidPlan(jwt.getSubject(),
+                    "Labels are part of the paid plans. Upgrade to track your family's accounts.");
+        }
     }
 
     private void checkRoomFor(Jwt jwt, String type) {

@@ -5,6 +5,7 @@ import static com.koshly.account.Account.DEPOSITORY;
 import static com.koshly.account.Account.LOAN;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 import java.time.LocalDate;
 import java.util.Set;
 
@@ -75,7 +76,16 @@ public record AccountRequest(
 
         /** Only for type "loan". */
         @Valid
-        LoanDetails loan) {
+        LoanDetails loan,
+
+        /** Who it belongs to: one of the person's labels (GET /api/labels), or null for none. Paid plans. */
+        UUID labelId,
+
+        /** Include its spending in spending totals (cards, bank accounts). Null: unchanged (new: yes). */
+        Boolean trackExpenses,
+
+        /** Count its balance toward savings goals (bank accounts). Null: unchanged (new: yes). */
+        Boolean trackSavings) {
 
     // Letters, numbers, spaces and & ' . , ( ) / + -   (same as the app)
     static final String NAME = "^[A-Za-z0-9][A-Za-z0-9 &'.,()/+-]*$";

@@ -21,7 +21,10 @@ public record AccountResponse(
         String currency,
         String source,
         CreditCardInfo creditCard,
-        LoanInfo loan) {
+        LoanInfo loan,
+        UUID labelId,
+        boolean trackExpenses,
+        boolean trackSavings) {
 
     public record CreditCardInfo(
             BigDecimal creditLimit,
@@ -70,7 +73,10 @@ public record AccountResponse(
                         l.getMonthlyPayment(),
                         l.getPaymentDay(),
                         DueDates.next(l.getPaymentDay(), today),
-                        l.getApr()));
+                        l.getApr()),
+                account.getLabelId(),
+                account.isTrackExpenses(),
+                account.isTrackSavings());
     }
 
     private static AccountRequest.Promo promoOf(CardPromo p) {
