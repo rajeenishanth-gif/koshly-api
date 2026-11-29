@@ -37,6 +37,19 @@ public class UserService {
                 m.defaultTimeZone());
     }
 
+    /** Saves their full name (making their row first if this is their first save). */
+    @Transactional
+    public void saveFullName(Jwt jwt, String fullName) {
+        ensureUserExists(jwt);
+        users.findByFirebaseUid(jwt.getSubject()).ifPresent(u -> u.setFullName(fullName));
+    }
+
+    /** Their full name, or null when not saved yet. */
+    @Transactional(readOnly = true)
+    public String fullName(Jwt jwt) {
+        return users.findByFirebaseUid(jwt.getSubject()).map(AppUser::getFullName).orElse(null);
+    }
+
     /** The user's country, currency and time zone (their country's defaults before they have a row). */
     @Transactional(readOnly = true)
     public UserSettings settingsFor(Jwt jwt) {

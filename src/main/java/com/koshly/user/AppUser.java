@@ -22,8 +22,16 @@ public class AppUser {
     @Column(name = "email", length = 254)
     private String email;
 
+    /** Their full name, as typed at sign-up ("Priya Raman"). */
+    @Column(name = "full_name", length = 80)
+    private String fullName;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
+
+    /** End of the free Premium trial: 7 days after their row was made (set by the database). */
+    @Column(name = "trial_ends_at", nullable = false, insertable = false, updatable = false)
+    private Instant trialEndsAt;
 
     /** Dashboard section order; see DashboardLayout for the format. Null means the default. */
     @Column(name = "dashboard_sections", length = 300)
@@ -57,8 +65,20 @@ public class AppUser {
         return firebaseUid;
     }
 
+    public String getFullName() {
+        return fullName;
+    }
+
+    void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
     public String getEmail() {
         return email;
+    }
+
+    public Instant getTrialEndsAt() {
+        return trialEndsAt;
     }
 
     public Instant getCreatedAt() {

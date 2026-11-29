@@ -21,7 +21,7 @@ public class AccessConfig implements WebMvcConfigurer {
                 // Still needed while blocked: who am I and why (access), the profile, confirming
                 // the phone, deleting the account (all under users/current), and adding a country,
                 // which checks the plan itself.
-                .excludePathPatterns("/api/access", "/api/users/current", "/api/users/current/**",
+                .excludePathPatterns("/api/access", "/api/plans", "/api/users/current", "/api/users/current/**",
                         "/api/account-links", "/api/account-links/**");
     }
 }

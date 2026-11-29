@@ -46,7 +46,7 @@ public class FirebaseAdmin {
         return tenantId == null ? auth() : auth().getTenantManager().getAuthForTenant(tenantId);
     }
 
-    /** The app's Firestore database (profiles and usernames), with admin rights. */
+    /** The app's Firestore database (profiles), with admin rights. */
     public Firestore firestore() {
         return FirestoreClient.getFirestore(app());
     }

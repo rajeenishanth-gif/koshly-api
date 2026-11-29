@@ -56,7 +56,7 @@ public class BankLinkService {
         if (!provider.isAvailable()) {
             throw notAvailable(provider.displayName());
         }
-        access.requirePaidPlan(jwt.getSubject()); // 402: bank linking is for paid plans
+        access.checkBankRoom(jwt.getSubject()); // 402: Basic, or the plan's banks are used up
         users.ensureUserExists(jwt);
         BankLink link = links.save(new BankLink(jwt.getSubject(), market.country(), provider.id()));
         return provider.start(link);

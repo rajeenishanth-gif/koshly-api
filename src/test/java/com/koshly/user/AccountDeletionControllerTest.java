@@ -33,7 +33,7 @@ import com.koshly.config.SessionCheck;
 import com.koshly.testsupport.KoshlyTest;
 
 /**
- * DELETE /api/users/current. Firebase (profile, username, sign-in) and the
+ * DELETE /api/users/current. Firebase (profile, sign-in) and the
  * "session still active?" check are Mockito stand-ins.
  */
 @KoshlyTest

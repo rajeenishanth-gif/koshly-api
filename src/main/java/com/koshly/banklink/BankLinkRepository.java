@@ -18,6 +18,17 @@ public interface BankLinkRepository extends JpaRepository<BankLink, UUID> {
             """)
     List<BankLink> findAllForUser(@Param("userId") String userId, @Param("country") String country);
 
+    /**
+     * Banks connected (or once connected and needing a fix) for these people's accounts,
+     * across countries: what the plan's bank limit counts. Unfinished ('pending') and
+     * disconnected ('revoked') links don't count.
+     */
+    @Query("""
+            select count(l) from BankLink l
+            where l.userId in :userIds and l.removedAt is null and l.status not in ('pending', 'revoked')
+            """)
+    long countConnected(@Param("userIds") List<String> userIds);
+
     @Query("select l from BankLink l where l.id = :id and l.userId = :userId and l.removedAt is null")
     Optional<BankLink> findForUser(@Param("id") UUID id, @Param("userId") String userId);
 }

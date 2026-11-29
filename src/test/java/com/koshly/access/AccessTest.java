@@ -81,9 +81,54 @@ class AccessTest {
                 .claim("phone_number", "+14695550142"));
     }
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private void subscribe(String uid, String status, Instant expiresAt) {
+        subscribe(uid, "premium", status, expiresAt);
+    }
+
+    private void subscribe(String uid, String plan, String status, Instant expiresAt) {
         users.insertIfMissing(uid, uid + "@example.com", "us", "US", "USD", "America/Chicago");
-        subscriptions.saveAndFlush(new Subscription(uid, "koshly", 1, "manual", status, expiresAt));
+        subscriptions.saveAndFlush(new Subscription(uid, plan, 1, "manual", status, expiresAt));
+    }
+
+    /** As if they joined more than a week ago: the free Premium trial is over. */
+    private void endTrial(String uid) {
+        users.insertIfMissing(uid, uid + "@example.com", "us", "US", "USD", "America/Chicago");
+        jdbc.update("UPDATE app_user SET trial_ends_at = now() - INTERVAL '1 day' WHERE firebase_uid = ?", uid);
+    }
+
+    @Test
+    void newPeopleGetAWeekOfPremium() throws Exception {
+        mvc.perform(get("/api/access").with(withPhone("hank")))
+                .andExpect(jsonPath("$.trial").value(true))
+                .andExpect(jsonPath("$.plan").value("premium"))
+                .andExpect(jsonPath("$.freeTier").value(false))
+                .andExpect(jsonPath("$.maxBanks").value(3));
+        // More than Basic's two cards.
+        for (int i = 0; i < 3; i++) {
+            addCard(withPhone("hank")).andExpect(status().isCreated());
+        }
+        mvc.perform(get("/api/access").with(withPhone("hank")))
+                .andExpect(jsonPath("$.trialEndsAt").isNotEmpty());
+    }
+
+    @Test
+    void thePlansListShowsPricesAndTheTrial() throws Exception {
+        mvc.perform(get("/api/plans").with(withPhone("ivy")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trialDays").value(7))
+                .andExpect(jsonPath("$.currency").value("USD"))
+                .andExpect(jsonPath("$.plans[0].code").value("basic"))
+                .andExpect(jsonPath("$.plans[0].limits.creditCards").value(2))
+                .andExpect(jsonPath("$.plans[1].code").value("premium"))
+                .andExpect(jsonPath("$.plans[1].monthlyPrice").value(7.99))
+                .andExpect(jsonPath("$.plans[1].maxBanks").value(3))
+                .andExpect(jsonPath("$.plans[2].code").value("premium_plus"))
+                .andExpect(jsonPath("$.plans[2].monthlyPrice").value(12.99))
+                .andExpect(jsonPath("$.plans[2].maxCountries").value(2))
+                .andExpect(jsonPath("$.plans[2].maxBanks").value(5));
     }
 
     @Test
@@ -104,12 +149,15 @@ class AccessTest {
     }
 
     @Test
-    void withoutAPlanYouGetTheFreeTier() throws Exception {
+    void afterTheTrialWithoutAPlanYouGetBasic() throws Exception {
+        endTrial("bob");
         // The dashboard works...
         mvc.perform(get("/api/dashboard").with(withPhone("bob"))).andExpect(status().isOk());
         mvc.perform(get("/api/access").with(withPhone("bob")))
                 .andExpect(jsonPath("$.blocked").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.freeTier").value(true))
+                .andExpect(jsonPath("$.plan").value("basic"))
+                .andExpect(jsonPath("$.trial").value(false))
                 .andExpect(jsonPath("$.freeLimits.creditCards").value(2))
                 .andExpect(jsonPath("$.countriesAllowed").value(1));
         // ...with two cards, not three.
@@ -156,6 +204,11 @@ class AccessTest {
         mvc.perform(get("/api/access").with(ginaInCanada))
                 .andExpect(jsonPath("$.home").value(false))
                 .andExpect(jsonPath("$.homeCountry").value("US"));
+        // Premium is one country; Premium Plus covers a second.
+        subscribe("gina", "active", Instant.now().plus(30, ChronoUnit.DAYS));
+        mvc.perform(get("/api/dashboard").with(ginaInCanada)).andExpect(status().isPaymentRequired());
+        subscribe("gina", "premium_plus", "active", Instant.now().plus(30, ChronoUnit.DAYS));
+        mvc.perform(get("/api/dashboard").with(ginaInCanada)).andExpect(status().isOk());
     }
 
     @Test
@@ -164,17 +217,20 @@ class AccessTest {
         mvc.perform(get("/api/dashboard").with(withPhone("carol"))).andExpect(status().isOk());
         mvc.perform(get("/api/access").with(withPhone("carol")))
                 .andExpect(jsonPath("$.blocked").value(org.hamcrest.Matchers.nullValue()))
-                .andExpect(jsonPath("$.plan").value("koshly"))
+                .andExpect(jsonPath("$.plan").value("premium"))
+                .andExpect(jsonPath("$.trial").value(false))
                 .andExpect(jsonPath("$.countriesAllowed").value(1));
     }
 
     @Test
     void anExpiredPlanFallsBackToTheFreeTier() throws Exception {
         subscribe("dave", "active", Instant.now().minus(1, ChronoUnit.DAYS));
+        endTrial("dave");
         mvc.perform(get("/api/access").with(withPhone("dave")))
                 .andExpect(jsonPath("$.freeTier").value(true))
                 .andExpect(jsonPath("$.subscriptionEnded").value(true));
         subscribe("erin", "expired", null);
+        endTrial("erin");
         mvc.perform(get("/api/access").with(withPhone("erin"))).andExpect(jsonPath("$.freeTier").value(true));
     }
 }

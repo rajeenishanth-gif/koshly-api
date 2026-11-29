@@ -3,6 +3,7 @@ package com.koshly.user;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -62,6 +64,21 @@ class CurrentUserControllerTest {
         mvc.perform(get("/api/users/current").with(jwt().jwt(t -> t.claim("email_verified", false))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.emailVerified").value(false));
+    }
+
+    @Test
+    void savesTheFullName() throws Exception {
+        var who = jwt().jwt(t -> t.subject("name-user").claim("email", "priya@example.com").claim("email_verified", true));
+        mvc.perform(get("/api/users/current").with(who)).andExpect(jsonPath("$.fullName").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(put("/api/users/current").with(who).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"  José   Nuñez-O'Brien \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("José Nuñez-O'Brien"));
+        mvc.perform(get("/api/users/current").with(who)).andExpect(jsonPath("$.fullName").value("José Nuñez-O'Brien"));
+        // Digits and other symbols aren't a name.
+        mvc.perform(put("/api/users/current").with(who).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"<script>1\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
